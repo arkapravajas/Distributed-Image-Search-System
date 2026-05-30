@@ -1,0 +1,116 @@
+==============================================================
+  DEMO INSTRUCTIONS  —  F:\GDDC  (Single Machine, 4 Terminals)
+==============================================================
+
+YOUR EXISTING DATA (no indexing needed):
+  ✓ Fine-tuned CLIP model  →  F:\GDDC\model\
+  ✓ Worker 1 ChromaDB      →  F:\GDDC\Worker 1\node_0\   (208 MB)
+  ✓ Worker 2 ChromaDB      →  F:\GDDC\Worker 2\node_1\   (209 MB)
+  ✓ FashionGen H5 dataset  →  F:\GDDC\archive\
+
+==============================================================
+OPTION A  —  Auto demo (ONE terminal)
+==============================================================
+
+  cd F:\GDDC\demo_local
+  python run_demo.py
+
+Then open a SECOND terminal for the client:
+
+  cd F:\GDDC\client
+  python client.py
+
+==============================================================
+OPTION B  —  Manual (4 separate terminals)
+==============================================================
+
+Open 4 terminals.  In EACH terminal activate the venv first:
+
+  F:\GDDC\venv\Scripts\activate
+
+──────────────────────────────────────────────────────────────
+TERMINAL 1  —  Dask Scheduler
+──────────────────────────────────────────────────────────────
+
+  python -m distributed.cli.dask_scheduler --host 0.0.0.0 --port 8786
+
+  Wait for: "Scheduler at: tcp://127.0.0.1:8786"
+  Dask Dashboard: http://127.0.0.1:8787
+
+──────────────────────────────────────────────────────────────
+TERMINAL 2  —  Worker 1  (searches node_0 shard)
+──────────────────────────────────────────────────────────────
+
+  cd F:\GDDC\worker_1
+  python -m distributed.cli.dask_worker tcp://127.0.0.1:8786 ^
+      --nthreads 2 --nprocs 1 --name worker_1 --no-dashboard
+
+  Wait for: "Registered to: tcp://127.0.0.1:8786"
+
+──────────────────────────────────────────────────────────────
+TERMINAL 3  —  Worker 2  (searches node_1 shard)
+──────────────────────────────────────────────────────────────
+
+  cd F:\GDDC\worker_2
+  python -m distributed.cli.dask_worker tcp://127.0.0.1:8786 ^
+      --nthreads 2 --nprocs 1 --name worker_2 --no-dashboard
+
+──────────────────────────────────────────────────────────────
+TERMINAL 4  —  Master Server  + Image Server
+──────────────────────────────────────────────────────────────
+
+  cd F:\GDDC\master
+  python master_server.py
+
+  (Optional, in a new window):
+  python image_server.py
+
+  Wait for: "Flask listening on http://0.0.0.0:5000"
+  Wait for: "Workers currently connected: 2"
+
+──────────────────────────────────────────────────────────────
+TERMINAL 5  —  Client
+──────────────────────────────────────────────────────────────
+
+  cd F:\GDDC\client
+  python client.py
+
+  Then type:
+    Mode: text
+    Text query: red floral dress
+    top_k [5]: 5
+
+  Or:
+    Mode: image
+    Path to query image: F:\GDDC\archive\some_image.jpg
+
+==============================================================
+QUICK API TEST  (no client needed)
+==============================================================
+
+  curl http://127.0.0.1:5000/health
+
+  curl -X POST http://127.0.0.1:5000/search_text ^
+       -H "Content-Type: application/json" ^
+       -d "{\"query\":\"blue denim jacket\",\"top_k\":5}"
+
+==============================================================
+MULTI-MACHINE SETUP
+==============================================================
+
+  On the MASTER machine:
+    set SCHEDULER_HOST=0.0.0.0
+    set FLASK_PORT=5000
+    python master\master_server.py
+
+  On WORKER machines:
+    cd worker_1  (or worker_2)
+    set SCHEDULER_HOST=<MASTER_IP>
+    python -m distributed.cli.dask_worker tcp://<MASTER_IP>:8786 ^
+        --nthreads 4 --name worker_1 --no-dashboard
+
+  On the CLIENT machine:
+    set MASTER_URL=http://<MASTER_IP>:5000
+    python client\client.py
+
+==============================================================

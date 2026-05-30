@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Distributed Image Search</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0a0a0f;
+            color: #e0e0e8;
+            min-height: 100vh;
+        }
+
+        /* --- Header --- */
+        .header {
+            background: linear-gradient(135deg, #12121a 0%, #1a1a2e 100%);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            padding: 1.2rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .header h1 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #6366f1, #a78bfa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .header .status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            color: #888;
+        }
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 8px #22c55e88;
+            animation: pulse 2s infinite;
+        }
+        .status-dot.offline { background: #ef4444; box-shadow: 0 0 8px #ef444488; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* --- Search Area --- */
+        .search-container {
+            max-width: 720px;
+            margin: 3rem auto 2rem;
+            padding: 0 1.5rem;
+        }
+        .search-box {
+            background: #16161f;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 1.5rem;
+            transition: border-color 0.3s;
+        }
+        .search-box:focus-within {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+        }
+        .search-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .search-tab {
+            padding: 0.4rem 1rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.08);
+            background: transparent;
+            color: #888;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+        .search-tab.active {
+            background: rgba(99,102,241,0.15);
+            border-color: #6366f1;
+            color: #a5b4fc;
+        }
+        .search-input-row {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+        .search-input {
+            flex: 1;
+            background: #0d0d14;
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            color: #e0e0e8;
+            font-size: 1rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-input:focus { border-color: #6366f1; }
+        .search-input::placeholder { color: #555; }
+        .search-btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            font-family: inherit;
+            transition: transform 0.15s, box-shadow 0.2s;
+        }
+        .search-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px rgba(99,102,241,0.4);
+        }
+        .search-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* File upload */
+        .file-upload-area {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .file-upload-area.active { display: flex; }
+        .file-drop {
+            width: 100%;
+            padding: 2rem;
+            border: 2px dashed rgba(255,255,255,0.1);
+            border-radius: 12px;
+            text-align: center;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .file-drop:hover, .file-drop.dragover {
+            border-color: #6366f1;
+            background: rgba(99,102,241,0.05);
+            color: #a5b4fc;
+        }
+        .file-drop img { max-height: 120px; border-radius: 8px; margin-top: 0.5rem; }
+        #fileInput { display: none; }
+
+        /* --- Info bar --- */
+        .info-bar {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #666;
+            min-height: 2rem;
+        }
+
+        /* --- Loader --- */
+        .loader {
+            display: none;
+            text-align: center;
+            padding: 3rem;
+        }
+        .loader.active { display: block; }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 3px solid rgba(99,102,241,0.2);
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* --- Results Grid --- */
+        .results-grid {
+            max-width: 1200px;
+            margin: 1.5rem auto;
+            padding: 0 1.5rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 1.2rem;
+        }
+        .result-card {
+            background: #14141e;
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 14px;
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.2s;
+            animation: fadeIn 0.4s ease-out;
+        }
+        .result-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+            border-color: rgba(99,102,241,0.3);
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .card-img {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            background: #1a1a24;
+            display: block;
+        }
+        .card-body { padding: 0.8rem 1rem 1rem; }
+        .card-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        .card-rank {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #a78bfa;
+            background: rgba(167,139,250,0.12);
+            padding: 0.15rem 0.5rem;
+            border-radius: 6px;
+        }
+        .card-score {
+            font-size: 0.7rem;
+            color: #22c55e;
+            font-weight: 500;
+        }
+        .card-desc {
+            font-size: 0.75rem;
+            color: #888;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .card-worker {
+            margin-top: 0.5rem;
+            font-size: 0.65rem;
+            color: #555;
+        }
+
+        /* --- Empty state --- */
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #555;
+        }
+        .empty-state svg { margin-bottom: 1rem; opacity: 0.3; }
+
+        /* --- Top K slider --- */
+        .topk-row {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-top: 0.75rem;
+            font-size: 0.8rem;
+            color: #888;
+        }
+        .topk-row input[type=range] {
+            flex: 1;
+            accent-color: #6366f1;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Distributed Image Search</h1>
+    <div class="status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Connecting...</span>
+    </div>
+</div>
+
+<div class="search-container">
+    <div class="search-box">
+        <div class="search-tabs">
+            <button class="search-tab active" data-mode="text" onclick="setMode('text')">Text Search</button>
+            <button class="search-tab" data-mode="image" onclick="setMode('image')">Image Search</button>
+        </div>
+
+        <!-- Text search -->
+        <div class="search-input-row" id="textRow">
+            <input type="text" class="search-input" id="queryInput"
+                   placeholder="Describe what you're looking for..." autocomplete="off">
+            <button class="search-btn" id="searchBtn" onclick="doSearch()">Search</button>
+        </div>
+
+        <!-- Image upload -->
+        <div class="file-upload-area" id="imageRow">
+            <div class="file-drop" id="fileDrop" onclick="document.getElementById('fileInput').click()">
+                <div id="dropText">Click or drag an image here</div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*">
+            <button class="search-btn" id="imgSearchBtn" onclick="doImageSearch()" disabled>Search by Image</button>
+        </div>
+
+        <div class="topk-row">
+            <label>Results:</label>
+            <input type="range" min="1" max="20" value="10" id="topkSlider"
+                   oninput="document.getElementById('topkVal').textContent=this.value">
+            <span id="topkVal">10</span>
+        </div>
+    </div>
+</div>
+
+<div class="info-bar">
+    <span id="resultInfo"></span>
+    <span id="timeInfo"></span>
+</div>
+
+<div class="loader" id="loader">
+    <div class="spinner"></div>
+    <div style="color:#888">Searching across workers...</div>
+</div>
+
+<div class="results-grid" id="resultsGrid"></div>
+
+<div class="empty-state" id="emptyState">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <p>Search for fashion items by text or image</p>
+</div>
+
+<script>
+const MASTER = "";  // empty = same origin (proxied by web_client.py)
+let mode = "text";
+let selectedFile = null;
+
+// --- Health check ---
+async function checkHealth() {
+    try {
+        const r = await fetch(MASTER + "/api/health");
+        const d = await r.json();
+        document.getElementById("statusDot").classList.remove("offline");
+        document.getElementById("statusText").textContent =
+            d.workers + " workers | top_k=" + d.top_k;
+    } catch(e) {
+        document.getElementById("statusDot").classList.add("offline");
+        document.getElementById("statusText").textContent = "Offline";
+    }
+}
+checkHealth();
+setInterval(checkHealth, 15000);
+
+// --- Mode switching ---
+function setMode(m) {
+    mode = m;
+    document.querySelectorAll(".search-tab").forEach(t =>
+        t.classList.toggle("active", t.dataset.mode === m));
+    document.getElementById("textRow").style.display = m === "text" ? "flex" : "none";
+    document.getElementById("imageRow").classList.toggle("active", m === "image");
+}
+
+// --- Text search ---
+async function doSearch() {
+    const q = document.getElementById("queryInput").value.trim();
+    if (!q) return;
+    const topk = document.getElementById("topkSlider").value;
+    showLoader(true);
+    const t0 = performance.now();
+    try {
+        const r = await fetch(MASTER + "/api/search_text", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({query: q, top_k: parseInt(topk)})
+        });
+        const results = await r.json();
+        showResults(results, performance.now() - t0, q);
+    } catch(e) {
+        alert("Search failed: " + e.message);
+    }
+    showLoader(false);
+}
+
+// --- Image search ---
+async function doImageSearch() {
+    if (!selectedFile) return;
+    const topk = document.getElementById("topkSlider").value;
+    showLoader(true);
+    const t0 = performance.now();
+    try {
+        const fd = new FormData();
+        fd.append("image", selectedFile);
+        fd.append("top_k", topk);
+        const r = await fetch(MASTER + "/api/search", { method: "POST", body: fd });
+        const results = await r.json();
+        showResults(results, performance.now() - t0, "image upload");
+    } catch(e) {
+        alert("Search failed: " + e.message);
+    }
+    showLoader(false);
+}
+
+// --- File drag & drop ---
+const drop = document.getElementById("fileDrop");
+const fileInput = document.getElementById("fileInput");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("dragover"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("dragover"));
+drop.addEventListener("drop", e => {
+    e.preventDefault();
+    drop.classList.remove("dragover");
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+function handleFile(file) {
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+        drop.innerHTML = '<img src="' + e.target.result + '"><div style="margin-top:0.5rem;font-size:0.8rem;color:#a5b4fc">' + file.name + '</div>';
+    };
+    reader.readAsDataURL(file);
+    document.getElementById("imgSearchBtn").disabled = false;
+}
+
+// --- Display results ---
+function showResults(results, elapsed, query) {
+    const grid = document.getElementById("resultsGrid");
+    const empty = document.getElementById("emptyState");
+    grid.innerHTML = "";
+
+    document.getElementById("resultInfo").textContent =
+        results.length + " results for '" + query + "'";
+    document.getElementById("timeInfo").textContent =
+        Math.round(elapsed) + " ms";
+
+    if (!results.length) {
+        empty.style.display = "block";
+        empty.querySelector("p").textContent = "No results found for '" + query + "'";
+        return;
+    }
+    empty.style.display = "none";
+
+    results.forEach((hit, i) => {
+        const imgUrl = MASTER + "/api/image/" + hit.id;
+        let desc = hit.document || "";
+        if (desc.startsWith("[b'") || desc.startsWith("[b\"")) {
+            desc = desc.slice(3, -2);
+        }
+        const card = document.createElement("div");
+        card.className = "result-card";
+        card.style.animationDelay = (i * 0.05) + "s";
+        card.innerHTML =
+            '<img class="card-img" src="' + imgUrl + '" alt="Result" loading="lazy" onerror="this.style.background=\'#1e1e2a\';this.alt=\'Failed to load\'">' +
+            '<div class="card-body">' +
+            '  <div class="card-meta">' +
+            '    <span class="card-rank">#' + (i+1) + '</span>' +
+            '    <span class="card-score">' + (hit.score || 0).toFixed(4) + '</span>' +
+            '  </div>' +
+            '  <div class="card-desc">' + desc + '</div>' +
+            '  <div class="card-worker">' + (hit.worker_id || '') + ' | id=' + hit.id + '</div>' +
+            '</div>';
+        grid.appendChild(card);
+    });
+}
+
+function showLoader(show) {
+    document.getElementById("loader").classList.toggle("active", show);
+    document.getElementById("searchBtn").disabled = show;
+}
+
+// Enter key to search
+document.getElementById("queryInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") doSearch();
+});
+</script>
+</body>
+</html>

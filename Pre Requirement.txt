@@ -1,0 +1,8 @@
+Dataset Link---  https://huggingface.co/datasets/hieupth/fashiongen
+After Downloading the dataset put the data under the Folder name Archive
+
+Then Run finetune_Clip.py for finetuning the clip Model
+After that run build_db.py for building the databased
+After that run distributed_db.py for distributed the databased
+
+Then see the README for more details
